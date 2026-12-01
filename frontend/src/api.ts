@@ -29,6 +29,13 @@ export type Role =
   | "HITMAN"
   | "DON";
 
+// One outlaw role's commission this round: the public rate and the stake the King wins or loses
+export type Commission = {
+  role: Role;
+  ratePercent: number;
+  stake: number;
+};
+
 export type PlayerView = {
   id: string;
   name: string;
@@ -52,6 +59,7 @@ export type GameState = {
   policeId: string | null;
   guessedId: string | null; // RESULT/GAME_OVER-এ police যাকে thief বলেছে
   outlawRoles: Role[]; // outlaw roles in play (public); empty in the lobby
+  commissions: Commission[]; // this round's public commission per outlaw role; empty in the lobby
   targetRole: Role | null; // the outlaw role the Police must find; null until the King chooses
 };
 

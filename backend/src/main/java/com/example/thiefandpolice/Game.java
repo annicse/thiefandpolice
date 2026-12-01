@@ -1,14 +1,18 @@
 package com.example.thiefandpolice;
 
+import com.example.thiefandpolice.GameDtos.Commission;
 import com.example.thiefandpolice.GameDtos.GameStateView;
 import com.example.thiefandpolice.GameDtos.PlayerView;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -20,6 +24,10 @@ public class Game {
     private final int totalRounds;
     private int currentRound = 0;
     private Phase phase = Phase.LOBBY;
+    // Public commission rate (percent) per outlaw role in play, drawn again every round
+    private final Map<Role, Integer> commissionRates = new EnumMap<>(Role.class);
+    // Money the King lost on wrong guesses (paid out in a later step)
+    private int treasury = 0;
     private Role targetRole; // the outlaw role the King picked this round (null until chosen)
     private String guessedPlayerId; // এই রাউন্ডে police কাকে thief বলে ধরেছে (guess-এর আগে null)
     private final List<Player> players = new ArrayList<>();
@@ -80,6 +88,7 @@ public class Game {
         String guessedId = visibleGuessedId();
         Role target = visibleTargetRole();
         List<Role> outlawRoles = outlawRolesInPlay();
+        List<Commission> commissions = commissionsInPlay();
 
         boolean host = isHost(token);
         Optional<Player> meOpt = findPlayerByToken(token);
@@ -88,7 +97,7 @@ public class Game {
         if (meOpt.isEmpty() && host) {
             return new GameStateView(code, phase, currentRound, totalRounds,
                     GameConfig.MIN_PLAYERS, GameConfig.MAX_PLAYERS, playerViews, "HOST", true, null, null, kingId, policeId, guessedId,
-                    outlawRoles, target);
+                    outlawRoles, commissions, target);
         }
 
         Player me = meOpt
@@ -98,7 +107,7 @@ public class Game {
         return new GameStateView(code, phase, currentRound, totalRounds,
                 GameConfig.MIN_PLAYERS, GameConfig.MAX_PLAYERS, playerViews, "PLAYER", host,
                 toPublicView(me),
-                me.getRole(), kingId, policeId, guessedId, outlawRoles, target);
+                me.getRole(), kingId, policeId, guessedId, outlawRoles, commissions, target);
     }
 
     // PlayerView বানানোর একমাত্র জায়গা, তাই role কখন যাবে সেই নিয়ম এখানেই আছে
@@ -133,6 +142,18 @@ public class Game {
                 || phase == Phase.RESULT
                 || phase == Phase.GAME_OVER;
         return revealed ? targetRole : null;
+    }
+
+    // This round's commissions (public). Empty in the lobby, when no rates are drawn yet.
+    private List<Commission> commissionsInPlay() {
+        return outlawRolesInPlay().stream()
+                .map(role -> new Commission(role, commissionRates.get(role), stakeFor(role)))
+                .toList();
+    }
+
+    // The King's stake if this role is the target: rate x loot of that role
+    private int stakeFor(Role role) {
+        return role.getPayout() * commissionRates.get(role) / 100;
     }
 
     // The list of outlaw roles in play is public; who holds which role stays secret.
@@ -278,6 +299,16 @@ public class Game {
             p.addMoney(amount);
         }
 
+        // King commission: right guess earns the stake (new money), wrong guess loses it to the Treasury.
+        // The King got his salary above, so he can always pay; takeMoney never goes below 0 anyway.
+        Player king = players.stream().filter(p -> p.getRole() == Role.KING).findFirst().orElseThrow();
+        int stake = stakeFor(targetRole);
+        if (correct) {
+            king.addMoney(stake);
+        } else {
+            treasury += king.takeMoney(stake);
+        }
+
         // নির্দোষ Villager-কে ধরলে Police তাকে জরিমানা দেয়: যা আছে তার বেশি দিতে পারে না
         if (guessedRole == Role.VILLAGER) {
             guessed.addMoney(me.takeMoney(GameConfig.VILLAGER_FINE));
@@ -311,6 +342,19 @@ public class Game {
         phase = Phase.KING_REVEAL;
     }
 
+    // Draws a new public commission rate for every outlaw role in play
+    private void drawCommissions() {
+        commissionRates.clear();
+        List<Integer> rates = GameConfig.COMMISSION_RATES_PERCENT;
+        for (Role role : Role.rolesFor(players.size())) {
+            if (role.isOutlaw()) {
+                commissionRates.put(role, rates.get(ThreadLocalRandom.current().nextInt(rates.size())));
+            }
+        }
+    }
+
+    public synchronized int getTreasury() { return treasury; }
+
     // প্রতিবার নতুন করে shuffle করে প্রত্যেককে একটা role দেয় (টাকা অপরিবর্তিত থাকে)
     private void dealRoles() {
         // খেলোয়াড় সংখ্যা অনুযায়ী যে চরিত্রগুলো খেলায় আছে, শুধু সেগুলোই shuffle হয়
@@ -319,5 +363,6 @@ public class Game {
         for (int i = 0; i < players.size(); i++) {
             players.get(i).setRole(roles.get(i));
         }
+        drawCommissions();
     }
 }

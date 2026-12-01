@@ -21,6 +21,9 @@ public class GameDtos {
     public record TargetRequest(@NotNull Role role) {}
 
     // Public limits and amounts from GameConfig
+    // One outlaw role's commission this round: the public rate and the stake the King wins or loses
+    public record Commission(Role role, int ratePercent, int stake) {}
+
     public record ConfigResponse(
             int minRounds,
             int maxRounds,
@@ -54,6 +57,7 @@ public class GameDtos {
             String policeId,     // police reveal করার আগে null, পরে সবার কাছে police-এর playerId
             String guessedId,    // RESULT/GAME_OVER-এ police যাকে thief বলেছে তার playerId, নইলে null
             List<Role> outlawRoles, // outlaw roles in play (public: who has which one is secret); empty in the lobby
+            List<Commission> commissions, // this round's public commission per outlaw role in play; empty in the lobby
             Role targetRole      // the outlaw role the Police must find; null until the King has chosen
     ) {}
 }

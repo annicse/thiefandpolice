@@ -1,5 +1,7 @@
 package com.example.thiefandpolice;
 
+import java.util.List;
+
 // All tunable game numbers in one place. Change a value here and the whole game follows:
 // the rules use it, and the frontend reads the public ones from GET /api/config.
 // Role.java reads the money amounts below, one per role.
@@ -18,6 +20,11 @@ public final class GameConfig {
 
     // Fine the Police pays to the Villager for wrongly picking him
     public static final int VILLAGER_FINE = 150;
+
+    // King commission: every round each outlaw role in play gets a public rate drawn from this list
+    // (percent of that outlaw's loot). The King's stake = rate x loot of the target role.
+    // Right guess: the King earns the stake (new money). Wrong guess: he loses it to the Treasury.
+    public static final List<Integer> COMMISSION_RATES_PERCENT = List.of(0, 2, 5, 10);
 
     // Money per round for the non-outlaw roles
     public static final int KING_SALARY = 1000;

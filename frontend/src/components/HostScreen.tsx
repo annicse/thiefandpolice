@@ -1,5 +1,6 @@
 import type { GameState } from "../api";
 import type { Session } from "../store";
+import CommissionList from "./CommissionList";
 import HostControls from "./HostControls";
 import { ROLE_INFO } from "../roles";
 import RoundSummary from "./RoundSummary";
@@ -27,6 +28,8 @@ export default function HostScreen({ state, session }: Props) {
       ) : (
         <div className="rounded-xl bg-slate-800 p-4 text-lg">{statusText(state, nameOf)}</div>
       )}
+
+      {state.phase === "TARGET" && <CommissionList commissions={state.commissions} />}
 
       <h3 className="text-lg font-semibold">Leaderboard</h3>
       <Scoreboard players={state.players} sortByMoney />

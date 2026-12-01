@@ -42,6 +42,15 @@ class GameFlowTest {
         return g;
     }
 
+    // The King's stake this round if `target` is the target role. The rates are random, so we read
+    // them from the public state instead of guessing.
+    private int stakeOf(Game g, Role target) {
+        return g.viewFor(g.getHostToken()).commissions().stream()
+                .filter(c -> c.role() == target)
+                .findFirst().orElseThrow()
+                .stake();
+    }
+
     private Game gameWithPlayers(int count) {
         Game g = new Game("ABCD", 10);
         for (int i = 1; i <= count; i++) {
@@ -174,7 +183,7 @@ class GameFlowTest {
         assertEquals(0, caught.getMoney());
         assertEquals(GameConfig.THIEF_LOOT, byRole(g, Role.THIEF).getMoney()); // ধরা পড়েনি
         assertEquals(GameConfig.SMUGGLER_LOOT, byRole(g, Role.SMUGGLER).getMoney());
-        assertEquals(GameConfig.KING_SALARY, king.getMoney());
+        assertEquals(GameConfig.KING_SALARY + stakeOf(g, Role.BURGLAR), king.getMoney()); // right guess: King earns the stake
         assertEquals(GameConfig.VILLAGER_SALARY, byRole(g, Role.VILLAGER).getMoney());
     }
 
@@ -379,6 +388,50 @@ class GameFlowTest {
         assertEquals(0, police.getMoney());
         assertEquals(GameConfig.BURGLAR_LOOT, byRole(g, Role.BURGLAR).getMoney());
         assertEquals(GameConfig.SMUGGLER_LOOT, byRole(g, Role.SMUGGLER).getMoney());
+        assertEquals(GameConfig.KING_SALARY - stakeOf(g, Role.SMUGGLER), byRole(g, Role.KING).getMoney());
+    }
+
+    // ---------- King commission ----------
+
+    @Test
+    void commissions_areEmptyInTheLobby() {
+        assertTrue(game.viewFor(game.getHostToken()).commissions().isEmpty());
+    }
+
+    @Test
+    void commissions_haveAConfiguredRateAndTheRightStake_forEveryOutlawRoleInPlay() {
+        for (int n = GameConfig.MIN_PLAYERS; n <= GameConfig.MAX_PLAYERS; n++) {
+            Game g = gameWithPlayers(n);
+            g.start(g.getHostToken());
+
+            var commissions = g.viewFor(g.getHostToken()).commissions();
+
+            assertEquals(Role.rolesFor(n).stream().filter(Role::isOutlaw).toList(),
+                    commissions.stream().map(c -> c.role()).toList(), "players: " + n);
+            for (var c : commissions) {
+                assertTrue(GameConfig.COMMISSION_RATES_PERCENT.contains(c.ratePercent()), c.toString());
+                assertEquals(c.role().getPayout() * c.ratePercent() / 100, c.stake(), c.toString());
+            }
+        }
+    }
+
+    @Test
+    void commissions_areDrawnAgainEveryRound() {
+        Game g = gameWithPlayers(6); // 3 outlaws: 4^3 = 64 possible draws
+        g.start(g.getHostToken());
+        var first = g.viewFor(g.getHostToken()).commissions();
+        boolean changed = false;
+
+        for (int round = 1; round < 30 && !changed; round++) {
+            g.revealKing(byRole(g, Role.KING).getToken());
+            g.revealPolice(byRole(g, Role.POLICE).getToken());
+            g.chooseTarget(byRole(g, Role.KING).getToken(), Role.THIEF);
+            g.guess(byRole(g, Role.POLICE).getToken(), byRole(g, Role.THIEF).getId());
+            g.nextRound(g.getHostToken());
+            changed = !g.viewFor(g.getHostToken()).commissions().equals(first);
+        }
+
+        assertTrue(changed, "rates never changed in 29 rounds");
     }
 
     @Test
@@ -410,7 +463,9 @@ class GameFlowTest {
         playRoundWithCorrectGuess();
 
         assertEquals(Phase.RESULT, game.getPhase());
-        assertEquals(GameConfig.KING_SALARY, byRole(Role.KING).getMoney());
+        // right guess: the King earns his stake on top of the salary; the Treasury gets nothing
+        assertEquals(GameConfig.KING_SALARY + stakeOf(game, Role.THIEF), byRole(Role.KING).getMoney());
+        assertEquals(0, game.getTreasury());
         assertEquals(GameConfig.VILLAGER_SALARY, byRole(Role.VILLAGER).getMoney());
         assertEquals(GameConfig.THIEF_LOOT, byRole(Role.POLICE).getMoney());
         assertEquals(0, byRole(Role.THIEF).getMoney());
@@ -423,7 +478,10 @@ class GameFlowTest {
         game.guess(byRole(Role.POLICE).getToken(), byRole(Role.KING).getId());
 
         assertEquals(Phase.RESULT, game.getPhase());
-        assertEquals(GameConfig.KING_SALARY, byRole(Role.KING).getMoney());
+        // wrong guess: the King loses his stake, and it goes to the Treasury
+        int stake = stakeOf(game, Role.THIEF);
+        assertEquals(GameConfig.KING_SALARY - stake, byRole(Role.KING).getMoney());
+        assertEquals(stake, game.getTreasury());
         assertEquals(GameConfig.VILLAGER_SALARY, byRole(Role.VILLAGER).getMoney());
         assertEquals(0, byRole(Role.POLICE).getMoney());
         assertEquals(GameConfig.THIEF_LOOT, byRole(Role.THIEF).getMoney());
@@ -440,7 +498,8 @@ class GameFlowTest {
         assertEquals(SAVINGS - GameConfig.VILLAGER_FINE, police.getMoney());
         assertEquals(GameConfig.VILLAGER_SALARY + GameConfig.VILLAGER_FINE, byRole(Role.VILLAGER).getMoney());
         assertEquals(GameConfig.THIEF_LOOT, byRole(Role.THIEF).getMoney()); // ধরা পড়েনি, তাই loot রাখে
-        assertEquals(GameConfig.KING_SALARY, byRole(Role.KING).getMoney());
+        // a wrong guess (the Villager is not the target) costs the King his stake
+        assertEquals(GameConfig.KING_SALARY - stakeOf(game, Role.THIEF), byRole(Role.KING).getMoney());
     }
 
     @Test
@@ -500,7 +559,8 @@ class GameFlowTest {
         game.guess(policeToken, thiefId);
 
         assertStatus(HttpStatus.CONFLICT, () -> game.guess(policeToken, thiefId));
-        assertEquals(GameConfig.KING_SALARY, byRole(Role.KING).getMoney());
+        // paid once only: salary + stake, not twice
+        assertEquals(GameConfig.KING_SALARY + stakeOf(game, Role.THIEF), byRole(Role.KING).getMoney());
     }
 
     // ---------- next-round + GAME_OVER ----------
@@ -522,6 +582,7 @@ class GameFlowTest {
     @Test
     void nextRound_startsNewRound_keepsMoney_andRedealsAllRoles() {
         playRoundWithCorrectGuess();
+        int stake = stakeOf(game, Role.THIEF); // read before the next round draws new rates
 
         game.nextRound(game.getHostToken());
 
@@ -534,16 +595,18 @@ class GameFlowTest {
         assertEquals(EnumSet.copyOf(Role.rolesFor(GameConfig.MIN_PLAYERS)), roles);
 
         int totalMoney = game.getPlayers().stream().mapToInt(Player::getMoney).sum();
-        assertEquals(GameConfig.KING_SALARY + GameConfig.VILLAGER_SALARY + GameConfig.THIEF_LOOT, totalMoney);
+        assertEquals(GameConfig.KING_SALARY + GameConfig.VILLAGER_SALARY + GameConfig.THIEF_LOOT + stake, totalMoney);
     }
 
     @Test
     void nextRound_afterLastRound_goesToGameOver_thenRejectsFurtherCalls() {
         game.start(game.getHostToken());
+        int allStakes = 0; // the King earns a different stake every round
 
         for (int round = 1; round <= 10; round++) {
             assertEquals(round, game.getCurrentRound());
             assertEquals(Phase.KING_REVEAL, game.getPhase());
+            allStakes += stakeOf(game, Role.THIEF);
             finishRoundWithCorrectGuess();
             assertEquals(Phase.RESULT, game.getPhase());
             game.nextRound(game.getHostToken());
@@ -551,7 +614,7 @@ class GameFlowTest {
 
         assertEquals(Phase.GAME_OVER, game.getPhase());
         assertEquals(10, game.getCurrentRound());
-        assertEquals(10 * (GameConfig.KING_SALARY + GameConfig.VILLAGER_SALARY + GameConfig.THIEF_LOOT),
+        assertEquals(10 * (GameConfig.KING_SALARY + GameConfig.VILLAGER_SALARY + GameConfig.THIEF_LOOT) + allStakes,
                 game.getPlayers().stream().mapToInt(Player::getMoney).sum());
 
         assertStatus(HttpStatus.CONFLICT, () -> game.nextRound(game.getHostToken()));

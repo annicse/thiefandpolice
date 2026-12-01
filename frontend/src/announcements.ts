@@ -21,7 +21,10 @@ export function roundOutcome(state: GameState): { correct: boolean; text: string
   const title = ROLE_INFO[guessed.role].title;
   const target = state.targetRole;
   if (target && guessed.role === target) {
-    return { correct: true, text: `Correct! The Police caught the ${title}.` };
+    return {
+      correct: true,
+      text: `Correct! The Police caught the ${title}.${kingCommissionText(state, true)}`,
+    };
   }
 
   // Wrong: say what the player really is, and who the target was
@@ -30,11 +33,21 @@ export function roundOutcome(state: GameState): { correct: boolean; text: string
     ? ` The target was the ${ROLE_INFO[target].title}${targetPlayer ? `, ${targetPlayer.name}` : ""}.`
     : "";
   const fineText = guessed.role === "VILLAGER" ? " The Police pays a fine to the Villager." : "";
+  const commissionText = kingCommissionText(state, false);
   const kind = isOutlaw(guessed.role) ? "an outlaw, but not the target" : `the ${title}`;
   return {
     correct: false,
-    text: `Wrong! ${guessed.name} is ${isOutlaw(guessed.role) ? `the ${title}, ${kind}` : kind}.${fineText}${targetText}`,
+    text: `Wrong! ${guessed.name} is ${isOutlaw(guessed.role) ? `the ${title}, ${kind}` : kind}.${fineText}${targetText}${commissionText}`,
   };
+}
+
+// What the King's commission did this round (nothing to say when the stake is 0)
+function kingCommissionText(state: GameState, won: boolean): string {
+  const stake = state.commissions.find((c) => c.role === state.targetRole)?.stake ?? 0;
+  if (stake === 0) return "";
+  return won
+    ? ` The King earns ${formatMoney(stake)} commission.`
+    : ` The King loses ${formatMoney(stake)} commission.`;
 }
 
 // স্ক্রিন রিডারের aria-live ঘোষণা। শুধু সবার জানা (public) তথ্য: নিজের role কখনো এখানে নেই।

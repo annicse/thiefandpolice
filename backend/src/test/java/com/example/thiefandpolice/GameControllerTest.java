@@ -207,6 +207,11 @@ class GameControllerTest {
         assertEquals("THIEF", readString(state(code, villager.token()), "$.targetRole"));
         List<String> outlawRoles = JsonPath.read(state(code, villager.token()), "$.outlawRoles");
         assertEquals(List.of("THIEF"), outlawRoles);
+        // commissions are public: everyone sees the rate and the stake
+        int rate = JsonPath.read(state(code, villager.token()), "$.commissions[0].ratePercent");
+        int publicStake = JsonPath.read(state(code, villager.token()), "$.commissions[0].stake");
+        assertTrue(GameConfig.COMMISSION_RATES_PERCENT.contains(rate));
+        assertEquals(GameConfig.THIEF_LOOT * rate / 100, publicStake);
 
         // guess: police ছাড়া কেউ পারে না, নিজেকে বাছা যায় না, তারপর ঠিক thief
         guess(code, king.token(), thief.id(), status().isForbidden());
@@ -220,7 +225,9 @@ class GameControllerTest {
         List<?> roles = JsonPath.read(result, "$.players[*].role");
         assertEquals(4, roles.size());
         assertTrue(roles.stream().noneMatch(Objects::isNull));
-        assertEquals(GameConfig.KING_SALARY, moneyOf(result, king));
+        // right guess: the King earns his stake on top of the salary
+        int stake = JsonPath.read(result, "$.commissions[0].stake");
+        assertEquals(GameConfig.KING_SALARY + stake, moneyOf(result, king));
         assertEquals(GameConfig.VILLAGER_SALARY, moneyOf(result, villager));
         assertEquals(GameConfig.THIEF_LOOT, moneyOf(result, police));
         assertEquals(0, moneyOf(result, thief));
@@ -233,7 +240,7 @@ class GameControllerTest {
         assertEquals("KING_REVEAL", readString(round2, "$.phase"));
         assertEquals(2, readInt(round2, "$.currentRound"));
         assertNoRolesVisible(round2);
-        assertEquals(GameConfig.KING_SALARY, moneyOf(round2, king));
+        assertEquals(GameConfig.KING_SALARY + stake, moneyOf(round2, king));
     }
 
     // ---------- host নিজেও খেলে ----------

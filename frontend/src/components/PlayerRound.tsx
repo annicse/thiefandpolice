@@ -7,6 +7,7 @@ import type { Session } from "../store";
 import { formatMoney } from "../money";
 import { ROLE_INFO } from "../roles";
 import RoleCard from "./RoleCard";
+import CommissionList from "./CommissionList";
 import TargetPicker from "./TargetPicker";
 
 type Props = {
@@ -65,6 +66,8 @@ export default function PlayerRound({ state, session }: Props) {
         onToggle={() => setFlippedRound(flipped ? null : state.currentRound)}
       />
 
+      {state.targetRole && <KingBet state={state} />}
+
       {(state.kingId || state.policeId) && (
         <div className="space-y-1 rounded-xl bg-slate-800 p-3 text-sm">
           {state.kingId && (
@@ -110,12 +113,15 @@ export default function PlayerRound({ state, session }: Props) {
       {state.phase === "TARGET" &&
         (role === "KING" ? (
           <TargetPicker
-            outlawRoles={state.outlawRoles}
+            commissions={state.commissions}
             pending={chooseTarget.isPending}
             onConfirm={(target) => chooseTarget.mutate(target)}
           />
         ) : (
-          <Waiting text="The King is choosing which outlaw the Police must find..." />
+          <div className="space-y-3">
+            <Waiting text="The King is choosing which outlaw the Police must find..." />
+            <CommissionList commissions={state.commissions} />
+          </div>
         ))}
 
       {state.phase === "GUESSING" &&
@@ -164,6 +170,18 @@ export default function PlayerRound({ state, session }: Props) {
         </p>
       )}
     </div>
+  );
+}
+
+// The King's public bet for this round: the target role and what he can win or lose
+function KingBet({ state }: { state: GameState }) {
+  const commission = state.commissions.find((c) => c.role === state.targetRole);
+  if (!commission) return null;
+  return (
+    <p className="rounded-xl bg-slate-800 p-3 text-sm">
+      King&apos;s target: <b>{ROLE_INFO[commission.role].title}</b> · commission {commission.ratePercent}%
+      {" · "}stake {formatMoney(commission.stake)}
+    </p>
   );
 }
 

@@ -45,7 +45,7 @@ export function roleHint(role: Role, config: GameConfig): string {
 
   switch (role) {
     case "KING":
-      return `You earn ${amount}. Reveal yourself, then ask aloud: "Who is my police?"`;
+      return `You earn ${amount}. Reveal yourself, then ask aloud: "Who is my police?" After that you pick the outlaw role the Police must find, and you win or lose a commission on it.`;
     case "POLICE":
       return `Reveal yourself when the King asks. Then find an outlaw and take their loot. Wrong guess: no money. Picking the innocent Villager costs you a fine of up to ${fine}.`;
     case "VILLAGER":

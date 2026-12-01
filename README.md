@@ -23,9 +23,12 @@ One host creates a game and shares a 4-letter code. Four to twenty players join 
 | Police | the loot of the outlaw he catches, otherwise 0 |
 | Thief (outlaw) | 500, unless caught |
 
+The King also earns or loses his commission stake each round (see step 3 below).
+
 1. The server deals one random role to each player. Everyone sees only their own.
 2. The King reveals himself. Everyone sees who the King is.
 3. The Police reveals himself. Then the King, who does not know anyone's role, picks one outlaw role (for example "Smuggler") that the Police must find. The list of outlaw roles in play is public.
+   Every round the server also draws a public commission rate (0, 2, 5 or 10 percent) for each outlaw role. The King's stake is the rate times that outlaw's loot: he earns it if the Police finds the target and loses it if not.
 4. The Police questions the others out loud and picks a player in the app.
 5. All roles are revealed and money is paid out. If the Police found the target, he gets that outlaw's loot and the outlaw gets 0. A wrong guess gives the Police 0 and the real target keeps the loot. Picking the innocent Villager also costs the Police a fine of 150, paid to the Villager.
 6. After 10 or 20 rounds, the highest total wins (ties produce co-winners).
