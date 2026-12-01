@@ -23,9 +23,11 @@ CI runs `npm ci`, `npm run lint` and `npm run build`.
 | `store.ts` | Zustand store: session (code, token, name, isHost) and card-flipped state. Persisted in `sessionStorage`, so each browser tab is its own player. |
 | `pages/Home.tsx` | Create or join a game. |
 | `pages/GamePage.tsx` | Polls the game state (about every 1.2 s) and picks the screen by phase and viewer type. Also owns the live announcements and focus handling. |
-| `components/` | One component per screen or part: `Lobby`, `PlayerRound`, `PlayerResult`, `HostScreen`, `GameOver`, `Scoreboard`, `RoleCard`, `RoundSummary`, `ServerStatus`. |
+| `components/` | One component per screen or part: `Lobby`, `PlayerRound`, `PlayerResult`, `HostScreen`, `GameOver`, `Scoreboard`, `StandingsBar`, `HostControls`, `TargetPicker`, `CommissionList`, `RoleCard`, `RoundSummary`, `ServerStatus`. |
 | `announcements.ts` | Pure functions for the screen reader announcements, phase headings and winners. |
-| `roles.ts` | How each role is displayed. |
+| `roles.ts` | How each role is displayed, and the role hint text (amounts come from the config). |
+| `useConfig.ts` | Loads `GET /api/config` (round limits, loot, fine). Never hard-code game numbers in the UI. |
+| `ranking.ts` | Orders players by money for the leaderboard and the standings bar. |
 
 ## Conventions
 

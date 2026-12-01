@@ -20,13 +20,15 @@ Run from `backend/`:
 | `GameService.java` | Holds games in a `ConcurrentHashMap`, creates games, finds them by code, evicts idle games on a schedule. |
 | `GameController.java` | REST endpoints under `/api/games`. Thin: validate input, call the service. |
 | `GameDtos.java` | Request and response records. Responses are built per viewer. |
-| `Role.java`, `Phase.java`, `Player.java` | Roles (with points), phases, player data. |
+| `GameConfig.java` | All tunable numbers in one place: round and player limits, villager fine, commission rates, every role's salary or loot. Change numbers here, not in the rules. |
+| `Role.java`, `Phase.java`, `Player.java` | Roles (kind and money, read from `GameConfig`), phases, player data. |
+| `ConfigController.java` | `GET /api/config`: publishes the public numbers from `GameConfig` so the frontend never repeats them. |
 | `HealthController.java` | `GET /api/health`. |
 
 ## Rules for changes
 
 - **Never trust the client.** Every action is checked on the server: who is allowed to act and in which phase. Wrong actor means 403, wrong phase or state means 409.
-- **Secrets never leave the server.** Other players' roles and all tokens must never appear in a response. Role is sent only in `RESULT` and `GAME_OVER`. `Game.toPublicView` is the only place a `PlayerView` is built; keep it that way.
+- **Secrets never leave the server.** Other players' roles and all tokens must never appear in a response. A player's role is sent only in `RESULT` and `GAME_OVER` (and a player always sees his own). The list of outlaw roles in play, the King's target and the commission rates are public. `Game.toPublicView` is the only place a `PlayerView` is built; keep it that way.
 - Tokens are random UUIDs sent in the `X-Token` header. Do not add tokens to any response body other than create and join.
 - Keep game rules and scoring in `Game` and `Role`, not in controllers.
 - Do not change game rules or scoring unless asked.

@@ -84,7 +84,8 @@ flowchart LR
 
 | Method | Endpoint | Who |
 |---|---|---|
-| POST | `/api/games` | host creates a game |
+| GET | `/api/config` | public limits and money amounts |
+| POST | `/api/games` | host creates a game (optionally also plays) |
 | POST | `/api/games/{code}/join` | player joins |
 | GET | `/api/games/{code}/state` | filtered view (needs `X-Token`) |
 | POST | `/api/games/{code}/start` | host |
